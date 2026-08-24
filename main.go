@@ -1,37 +1,32 @@
-
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
-	"net"
 	"os"
-	"strconv"
 	"strings"
-	"time"
 )
 
 func main() {
-	host := "127.0.0.1"
-	ports := []int{22, 80, 443, 8080}
-	if len(os.Args) > 1 {
-		host = os.Args[1]
+	if len(os.Args) < 3 {
+		fmt.Println("usage: identity-verify <identities.json> <name>")
+		os.Exit(1)
 	}
-	if len(os.Args) > 2 {
-		ports = ports[:0]
-		for _, q := range strings.Split(os.Args[2], ",") {
-			if n, err := strconv.Atoi(q); err == nil {
-				ports = append(ports, n)
-			}
-		}
+	data, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
-	for _, p := range ports {
-		addr := fmt.Sprintf("%s:%d", host, p)
-		c, err := net.DialTimeout("tcp", addr, 2*time.Second)
-		if err != nil {
-			fmt.Printf("%-24s closed\n", addr)
-			continue
-		}
-		fmt.Printf("%-24s open\n", addr)
-		c.Close()
+	name := os.Args[2]
+	// basit hash tabanli identity verification
+	h := sha256.Sum256([]byte(name + ":" + string(data)))
+	id := hex.EncodeToString(h[:8])
+	fmt.Printf("identity: %s\n", id)
+	fmt.Printf("hash: %s\n", hex.EncodeToString(h[:]))
+	if strings.EqualFold(id[:4], "0000") {
+		fmt.Println("verification: STRONG (rare hash prefix)")
+	} else {
+		fmt.Println("verification: STANDARD")
 	}
 }
